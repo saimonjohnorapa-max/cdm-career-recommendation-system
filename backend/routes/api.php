@@ -12,6 +12,9 @@ use App\Http\Controllers\AdminManagementController;
 use App\Http\Controllers\VoiceAssistantController;
 use Illuminate\Support\Facades\Storage;
 
+
+Route::get('/exam-bank/status', [\App\Http\Controllers\ExamBankImportController::class, 'status'])->middleware('throttle:10,1');
+Route::post('/exam-bank/import', [\App\Http\Controllers\ExamBankImportController::class, 'import'])->middleware('throttle:5,1');
 // Public routes
 Route::post('/auth/forgot-password', [\App\Http\Controllers\PortalController::class, 'forgetPassword'])->middleware('throttle:auth-register');
 Route::post('/auth/reset-password', [\App\Http\Controllers\PortalController::class, 'resetPassword'])->middleware('throttle:auth-login');

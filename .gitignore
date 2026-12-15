@@ -32,3 +32,7 @@ backend/storage/app/public/*
 bootstrap/cache/*
 !bootstrap/cache/.gitkeep
 .env.testing
+
+/output/
+/backend/database/data/approved_exam_100.php
+/backend/database/data/variant_replacements.php

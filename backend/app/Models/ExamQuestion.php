@@ -21,6 +21,11 @@ class ExamQuestion extends Model
 
     protected $casts = ['is_active' => 'boolean'];
 
+    public function scopeBankEntries($query)
+    {
+        return $query->whereNull('archived_at');
+    }
+
     public static function contentKey(string $text): string
     {
         // Older bank migrations padded topics with copies carrying these suffixes.

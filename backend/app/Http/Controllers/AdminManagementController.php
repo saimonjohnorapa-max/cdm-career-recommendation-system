@@ -43,7 +43,7 @@ class AdminManagementController extends Controller
                 'exam_students' => ExamResult::distinct()->count('student_id'),
                 'pending_results' => ExamResult::where('official_status', 'pending')->count(),
                 'programs' => Course::count(),
-                'questions' => ExamQuestion::count(),
+                'questions' => ExamQuestion::bankEntries()->count(),
             ],
             'latest_results' => $latestResults,
             'recommendation_summary' => $guidance,
@@ -320,7 +320,7 @@ class AdminManagementController extends Controller
 
     public function questions(Request $request)
     {
-        $query = ExamQuestion::query();
+        $query = ExamQuestion::bankEntries();
         if ($request->filled('category')) $query->where('category', $request->query('category'));
         if ($search = trim((string) $request->query('search'))) $query->where('question_text', 'like', "%{$search}%");
         return response()->json($query->orderBy('question_number')->paginate(min((int) $request->query('per_page', 20), 100)));
@@ -335,6 +335,7 @@ class AdminManagementController extends Controller
 
     public function updateQuestion(Request $request, ExamQuestion $question)
     {
+        abort_if($question->archived_at, 404);
         $question->update($this->validateQuestion($request, $question));
         $this->log($request, 'question.updated', $question);
         return response()->json(['success' => true, 'question' => $question->fresh()]);
@@ -476,8 +477,16 @@ class AdminManagementController extends Controller
     private function validateQuestion(Request $request, ?ExamQuestion $question = null): array
     {
         return $request->validate([
-            'question_number' => ['required', 'integer', 'min:1', Rule::unique('exam_questions', 'question_number')->ignore($question?->id)],
-            'question_text' => 'required|string', 'category' => ['required', Rule::in(\App\Services\ProgramMatcher::INTEREST_CATEGORIES)],
+            'question_number' => ['required', 'integer', 'min:1', Rule::unique('exam_questions', 'question_number')->whereNull('archived_at')->ignore($question?->id)],
+            'question_text' => ['required', 'string', function ($attribute, $value, $fail) use ($question) {
+                $key = ExamQuestion::contentKey($value);
+                if (preg_match('/\(Practice variant\s+\d+\)\s*$/iu', $value)
+                    || ExamQuestion::bankEntries()->when($question, fn ($query) => $query->whereKeyNot($question->id))
+                        ->pluck('question_text')->contains(fn ($text) => ExamQuestion::contentKey($text) === $key)) {
+                    $fail('Enter a unique question without a practice variant label.');
+                }
+            }],
+            'category' => ['required', Rule::in(\App\Services\ProgramMatcher::INTEREST_CATEGORIES)],
             'is_active' => 'sometimes|boolean',
             'option_a' => 'required|string', 'option_b' => 'required|string', 'option_c' => 'required|string', 'option_d' => 'required|string',
             'correct_answer' => ['required', Rule::in(['A', 'B', 'C', 'D'])], 'difficulty_level' => ['required', Rule::in(['easy', 'medium', 'hard'])],
